@@ -99,7 +99,7 @@ noise floor.
 OFF cases. Once the ON models were fixed, the gate-level error that remained sat in the channel current of OFF transistors at
 |Vds| > 0.1 V (see `Gate_Validation/README.md`). Gates put OFF transistors at the corner of the (vd, vs) square: of the 8,400
 OFF-transistor instances of the 18 gate cases × 200 corners, 52 % have drain and source at opposite rails, 19 % both at the same
-rail and 29 % one at a rail and one at a series-stack node, while the 20,000 uniform rows contain about 8 rows within 2 % of VDD of
+rail and 29 % one at a rail and one at a series-stack node, while the 20,000 uniform rows contain 16 rows within 2 % of VDD of
 the opposite-rail corner. The OFF files add 4,000 rows per case, again with everything as in section 4 except vd / vs; for
 NMOS_OFF (PMOS_OFF mirrored, vd → VDD − vd, vs → VDD − vs): 45 % opposite rails (`vd = VDD − o`, `vs = o'`), 20 % same rail
 (`vs = o`, `vd = vs ± 10^U(−7, 0)` V), 20 % `vs = o` with `vd` uniform, 15 % `vd = VDD − o` with `vs` uniform; the distance `o`

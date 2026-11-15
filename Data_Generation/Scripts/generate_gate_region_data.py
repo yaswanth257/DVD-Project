@@ -17,8 +17,8 @@ whose currents are at the solver's noise floor.
 OFF cases (NMOS_OFF, PMOS_OFF). The Part B diagnostic showed that the remaining gate-level error sits in the channel current of
 OFF transistors at |Vds| > 0.1 V, at the corner of the (vd, vs) square that gates use: of 8,400 OFF-transistor instances in the
 18 gate cases x 200 corners, 52 % have drain and source at opposite rails (|Vds| = VDD), 19 % both at the same rail, 29 % one
-terminal at a rail and the other at a series-stack node, while uniform sampling puts about 8 of 20,000 rows within 2 % of VDD of
-the opposite-rail corner. 4,000 extra rows per OFF case, everything as in section 4 except vd / vs, drawn for NMOS_OFF as
+terminal at a rail and the other at a series-stack node, while uniform sampling puts only 16 of 20,000 rows within 2 % of VDD of
+the opposite-rail corners. 4,000 extra rows per OFF case, everything as in section 4 except vd / vs, drawn for NMOS_OFF as
     45 % opposite rails      vd = VDD - o, vs = o'              (o, o' = 10^U(-7, log10 0.45) V)
     20 % same rail           vs = o, vd = vs +- 10^U(-7, 0) V   (mirrored into [0, VDD])
     20 % source at a rail    vs = o, vd uniform in [0, VDD]     (drain at a stack node)

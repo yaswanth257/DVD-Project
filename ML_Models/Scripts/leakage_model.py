@@ -144,7 +144,7 @@ class LeakageModel:
     def predict_signed(self, df):
         """Currents id, ig, is, ib in A with their sign (+ = out of the transistor at that terminal), see SIGN_RULES.
 
-        Test set, predicted magnitudes: every sign right on 99.6 - 100 % of the rows; the wrongly signed currents
+        Test set, predicted magnitudes: every sign right on 99.0 - 100 % of the rows; the wrongly signed currents
         are near-cancelled ones and add up to less than 1e-5 of the total current.
         """
         signed = apply_signs(self.case, self.predict(df).to_numpy(), df["vd"].to_numpy(), df["vs"].to_numpy())

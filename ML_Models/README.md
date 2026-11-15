@@ -95,7 +95,7 @@ magnitude in median error in all four cases (e.g. NMOS_ON 0.24 % vs 3.14 % for t
 lowers its median a further 2.3 – 3.7× and its 95th percentile 2.0 – 2.9×. The Huber rows come from
 [`Results/validation_comparison_HUBER.csv`](Results/validation_comparison_HUBER.csv) (written by `Scripts/export_huber_models.py`) and [`Results/validation_comparison_GATE_REGION.csv`](Results/validation_comparison_GATE_REGION.csv)
 (`Scripts/train_on_models_gate_region.py`). Final models: the gate-region version in all four cases
-(next section: on these uniformly sampled rows it is 0.01 – 0.05 points worse in median, on the gate operating region much better).
+(next section: on these uniformly sampled rows it is 0.02 – 0.11 points worse in median, on the gate operating region much better).
 
 NMOS choices made on the validation set inside the training notebook (MSE loss; superseded by the Huber MLP):
 
@@ -144,7 +144,7 @@ swapped each group of model currents for the true ones and recomposed the gate l
 transistors at |Vds| > 0.1 V carried most of the remaining error. Gates place their OFF transistors at the corners of the (vd, vs)
 square: of the 8,400 OFF-transistor instances in the 18 gate cases × 200 corners, 52 % have drain and source at opposite rails
 (|Vds| = VDD), 19 % both at the same rail and 29 % one at a rail and one at a series-stack node, while the 20,000 uniform rows have
-about 8 rows within 2 % of VDD of the opposite-rail corner. 4,000 single-transistor rows per OFF case from those cells (45 / 20 / 20 /
+16 rows (0.08 %) within 2 % of VDD of the opposite-rail corners. 4,000 single-transistor rows per OFF case from those cells (45 / 20 / 20 /
 15 % opposite rails / same rail / source at a rail / drain at a rail; drawn for NMOS_OFF and mirrored for PMOS_OFF; own random draws,
 no gate result; `generate_gate_region_data.py --cases OFF`) were added with the same recipe. On the held-out gate-region rows
 (validation + test part, |vd − vs| ≥ 10 mV) the `id` / `is` errors (median / 95th percentile, %) compare as follows:
@@ -297,7 +297,7 @@ takes the sign that satisfies Kirchhoff (`id + ig + is + ib = 0`) with the predi
 | PMOS_OFF | − | − | lower-voltage terminal: + | from Kirchhoff (it is the near-cancelled one) |
 
 The three fixed signs hold on all 20,000 rows of every dataset. With the predicted magnitudes (test set) all four signs are
-right on 99.1 – 100 % of the rows, and the wrongly signed currents add up to at most 8e-6 of the total current: they are the
+right on 99.0 – 100 % of the rows, and the wrongly signed currents add up to at most 8e-6 of the total current: they are the
 near-cancelled currents of the error analysis. [`Scripts/check_sign_rule.py`](Scripts/check_sign_rule.py) →
 [`Results/sign_rule_check.csv`](Results/sign_rule_check.csv). (The simpler "channel direction" rule, `id = sign(vs − vd)`, is
 right for 99.97 % of the ON drain currents but only about 65 % of the OFF ones.)

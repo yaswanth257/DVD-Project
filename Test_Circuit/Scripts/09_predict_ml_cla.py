@@ -1,7 +1,7 @@
 """Step 9 - ML prediction for the CLA: sum gate leakages from Part B gate_ml_results.csv.
 
 For each of 128 input combinations x 200 corners the CLA ML leakage is the sum of the
-ml_leak_total values of all 33 gate instances in the circuit. Each gate instance uses the
+ml_leak_total values of all 42 gate instances in the circuit. Each gate instance uses the
 (gate_type, input_combo) that the actual logic values on its inputs produce at that input
 combination of the full CLA.
 

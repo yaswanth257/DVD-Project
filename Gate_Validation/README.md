@@ -124,7 +124,7 @@ model error is a larger relative one. All other cases are ≤ 0.32 % (median).
 
   The OFF transistors' channel current at high |Vds| is what the gate leaks. Gates place OFF transistors at the corner of the (vd, vs)
   square (52 % of the 8,400 OFF instances: drain and source at opposite rails, 19 % at the same rail, 29 % one at a rail and one at a
-  stack node), where 20,000 uniform rows have about 8 rows within 2 % of VDD of the opposite-rail corner. 4,000 rows per OFF case from
+  stack node), where 20,000 uniform rows have 16 rows (0.08 %) within 2 % of VDD of the opposite-rail corners. 4,000 rows per OFF case from
   these cells (`generate_gate_region_data.py --cases OFF`) halved the gate error again: median 0.34 % → 0.18 %, 95th percentile
   1.64 % → 0.75 %. The `id` / `is` of the OFF models at |Vds| < 10 mV are, like the ON models', not in the loss and are now much worse
   than before (median error 38 – 65 % on the 164 such instances of the 12 diagnostic corners), which the swap table shows does not

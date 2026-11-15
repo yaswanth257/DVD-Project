@@ -28,7 +28,7 @@ variation with machine-learning transistor models instead of full SPICE simulati
 | B — gate-level validation (INV, NAND2, NOR2, AND2, OR2, 18 cases × 200 corners) | done — median error 0.18 %, mean accuracy 99.74 % — [`Gate_Validation/README.md`](Gate_Validation/README.md) |
 | C — circuit-level validation (3-bit Carry-Lookahead Adder, 128 combos × 200 corners) | done — median error 0.25 %, mean accuracy 99.68 % — [`Test_Circuit/README.md`](Test_Circuit/README.md) |
 | Example netlists (4 transistor, 5 gate, 1 circuit) | done — [`Data_Generation/Netlists/`](Data_Generation/Netlists/), [`Gate_Validation/Netlists/`](Gate_Validation/Netlists/), [`Test_Circuit/Netlists/`](Test_Circuit/Netlists/) |
-| Report | not started |
+| Report | `Report/report.tex` → `Report/report.pdf` (built with XeLaTeX or tectonic) |
 
 ## Deliverables (assignment section 6)
 
@@ -43,7 +43,7 @@ variation with machine-learning transistor models instead of full SPICE simulati
 | 7 | Gate parity plot, log axes | `Gate_Validation/Plots/gate_parity_{total,vdd}.png` | done |
 | 8 | Test circuit results table and parity plot | `Test_Circuit/Results/cla_results_table.csv`, `Test_Circuit/Plots/cla_parity.png` (3-bit Carry-Lookahead Adder, 128 inputs × 200 corners) | done |
 | 9 | Code that regenerates everything, fixed seeds | [Reproducing Part A](#reproducing-part-a), Part B: `Gate_Validation/Scripts/01` – `06`, Part C: `Test_Circuit/Scripts/07` – `10` | Parts A, B and C done |
-| 10 | Report | — | not started |
+| 10 | Report | `Report/report.tex`, `Report/report.pdf` | done |
 
 ## Transistor-model results (test set, average over id, ig, is, ib)
 
@@ -132,7 +132,7 @@ error, from gates loading each other) and half the ML models. Details, table and
   extra single-transistor rows per ON case from that region (own random draws, no gate result) fixed it, at a cost of about 0.05
   points of median error on the uniform test rows. A gate-level diagnostic then showed that the remaining error sat in the channel
   current of OFF transistors at |Vds| > 0.1 V: gates put them with drain and source at the rails (52 % at opposite rails), where
-  the 20,000 uniform rows have about 8 rows within 2 % of VDD of that corner. 4,000 extra rows per OFF case from those cells halved
+  the 20,000 uniform rows have 16 rows (0.08 %) within 2 % of VDD of those corners. 4,000 extra rows per OFF case from those cells halved
   the gate-level error (median 0.34 % → 0.18 %) at a cost of 0.02 – 0.11 points of median and 0.25 – 0.95 points of 95th percentile
   error on the uniform test rows. Final test median 0.14 – 0.24 %, 95th percentile 0.82 – 1.94 %; one training seed per case
   (12175305). These rows are not drawn from the section 4
@@ -142,7 +142,7 @@ error, from gates loading each other) and half the ML models. Details, table and
   Kirchhoff residual is 2 % of that current. Seeds, larger networks and the loss do not remove it; details in
   [`Report/error_analysis_NMOS_OFF.md`](Report/error_analysis_NMOS_OFF.md).
 * **Current signs.** The models predict magnitudes; `LeakageModel.predict_signed` adds the sign with a rule that holds on every
-  dataset row (99.1 – 100 % of test rows with predicted magnitudes) — needed to sum currents at a node in Part B.
+  dataset row (99.0 – 100 % of test rows with predicted magnitudes) — needed to sum currents at a node in Part B.
 
 ## Part B in brief
 
