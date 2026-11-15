@@ -66,7 +66,7 @@ Channel length and widths & L = 45 nm, W = 45 to 360 nm (1 to 8 $\times$ Lmin)\\
 Test circuit & 3 bit carry lookahead adder (CLA), 42 gates, 204 transistors\\
 Simulator & ngspice 45.2 and ngspice 42 in batch mode (both give the same currents on the example netlists). Every netlist has \texttt{.options gmin=1e-18 abstol=1e-18 reltol=1e-6 vntol=1e-9}\\
 Software & Python 3.12 and 3.14, PyTorch 2.15 (CPU), sklearn 1.9, XGBoost 3.4\\
-Random seed & Only one seed was used in this project: \textbf{12175305}\\
+Random seed & \textbf{12175305}\\
 Repository & \href{\ghurl}{\nolinkurl{github.com/yaswanth257/DVD-Project}}. Every folder has a README with the full details, and the links in this report point to them. How to rerun everything: \gh{README.md}.\\
 Error measures & \textbf{Error} is $|{\rm ML}/{\rm SPICE}-1|$ in percent. \textbf{Median} shows the typical case. \textbf{95th percentile} shows the bad cases. \textbf{Mean accuracy} is 100\% minus the mean error. \textbf{Bias} is the median error with its sign.\\
 \bottomrule
@@ -255,7 +255,7 @@ ReLU & 1.68\% & RMSprop & 0.45\% & & \\
 
 \textbf{Improvement 1: Kirchhoff loss (not kept).} We added the penalty $\lambda\cdot\mathrm{mean}\big[\big(\sum_k s_k|\hat I_k| \,/\, \sum_k |\hat I_k|\big)^2\big]$, with $s_k$ the true signs, which pushes the four predicted currents to add up to zero; $\lambda$ was 10, 30 or 100. The predictions then obeyed Kirchhoff's law 5 to 10 times better and the mean error of the OFF models dropped (NMOS OFF 8.5 to 7.3\%, PMOS OFF 1.8 to 1.5\%). But the median did not improve in any case (NMOS ON even went from 0.24 to 0.60\%), and $\lambda=100$ was unstable. We did not keep it.
 
-\textbf{Improvement 2: Huber loss.} MSE squares the error, so the few rows where a current nearly cancels, and $\log|I|$ dips sharply, dominate both the training and the choice of the best epoch. The result also depended on luck: with MSE the NMOS OFF median was 0.40, 1.07 or 0.60\% for three training seeds. The Huber loss is quadratic for errors below a width $\beta$ and linear above it, so those rows lose their excess weight. We trained for 3,000 epochs without early stopping (keeping the epoch with the lowest validation loss) and chose $\beta$ on validation (Table~\ref{tab:huber}): from $\beta = 0.05$ down the error falls steadily, and 0.002 is the best. The median fell 2.3 to 3.7 times in every case (row ``MLP (Huber)'' of Table~\ref{tab:compare}) and the seed spread became small: over four training seeds, run on the IIIT Turing cluster, the NMOS OFF test median stayed between 0.11 and 0.14\%. The full study of this choice, including the attempts that did not help, is in \gh{Report/error_analysis_NMOS_OFF.md} (runs in \ghdir{ML_Models/Results/offstudy}, four-seed check in \ghdir{ML_Models/Results/cluster_huber}).
+\textbf{Improvement 2: Huber loss.} MSE squares the error, so the few rows where a current nearly cancels, and $\log|I|$ dips sharply, dominate both the training and the choice of the best epoch. The Huber loss is quadratic for errors below a width $\beta$ and linear above it, so those rows lose their excess weight. We trained for 3,000 epochs without early stopping (keeping the epoch with the lowest validation loss) and chose $\beta$ on validation (Table~\ref{tab:huber}): from $\beta = 0.05$ down the error falls steadily, and 0.002 is the best. The median fell 2.3 to 3.7 times in every case (row ``MLP (Huber)'' of Table~\ref{tab:compare}) and the seed spread became small: over four training seeds, run on the IIIT Turing cluster, the NMOS OFF test median stayed between 0.11 and 0.14\%. The full study of this choice, including the attempts that did not help, is in \gh{Report/error_analysis_NMOS_OFF.md} (runs in \ghdir{ML_Models/Results/offstudy}, four-seed check in \ghdir{ML_Models/Results/cluster_huber}).
 
 \begin{table}[htbp]
 \centering\small
@@ -313,9 +313,10 @@ Test set (2,000 rows) & NMOS ON & NMOS OFF & PMOS ON & PMOS OFF\\
 $R^2$ (of $\log|I|$) & 0.9997 & 0.9880 & 0.9998 & 0.9955\\
 Median error & 0.15\% & 0.24\% & 0.15\% & 0.14\%\\
 95th percentile error & 0.82\% & 1.94\% & 0.83\% & 1.11\%\\
+Mean accuracy & 99.45\% & 96.43\% & 99.60\% & 98.70\%\\
 \bottomrule
 \end{tabular}
-\caption{Final transistor models on the test set, average of $I_d, I_g, I_s, I_b$. The four model files are in \ghdir{ML_Models/Saved_Models}; per-current results in \gh{ML_Models/Results/test_results.csv}.}\label{tab:final}
+\caption{Final transistor models on the test set, average of $I_d, I_g, I_s, I_b$. Mean accuracy is 100\% minus the mean error. For NMOS OFF it is lowered by a few rows where a current nearly cancels: the 5 worst of the 2,000 rows give 76\% of the $I_d$ and 92\% of the $I_s$ mean error. The four model files are in \ghdir{ML_Models/Saved_Models}; per-current results in \gh{ML_Models/Results/test_results.csv}.}\label{tab:final}
 \end{table}
 
 \begin{figure}[H]
@@ -506,14 +507,14 @@ Plain sum with the final models, for comparison & 6.35 & 36.27 & 89.44\\
 \toprule
 Part & Team members & Deliverables\\
 \midrule
-Datasets & Sale Sangameshwar, Gunda Yaswanth Vardhan & 1 and 3, transistor netlists\\
-Transistor models & Regella KRS Kowshik Reddy, Rithik Reddy Palla & 4 and 5\\
-Gate level estimation & Gunda Yaswanth Vardhan & 6 and 7, gate netlists\\
-Final circuit estimation & Sale Sangameshwar & 8, CLA netlist\\
+Datasets & Sale Sangameshwar, Gunda Yaswanth Vardhan & 1, 2 (transistor netlists), 3, 9\\
+Transistor models & Regella KRS Kowshik Reddy, Rithik Reddy Palla & 4, 5\\
+Gate level estimation & Gunda Yaswanth Vardhan & 2 (gate netlists), 6, 7\\
+Final circuit estimation & Sale Sangameshwar & 2 (CLA netlist), 8\\
 Report & Regella KRS Kowshik Reddy, Rithik Reddy Palla, Gunda Yaswanth Vardhan, Sale Sangameshwar & 10\\
 \bottomrule
 \end{tabularx}
-\caption{Contribution of each team member.}
+\caption{Contribution of each team member. Deliverable 2 (example netlists) is divided by part: the members of each part made its netlists. Deliverable 9 is the code.}
 \end{table}
 
 
