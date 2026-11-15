@@ -15,7 +15,7 @@ Run from the repository root, in order (seed `12175305`; `ngspice` must be on th
 | 2 | `02_write_gate_netlists.py` | `Netlists/{INV,NAND2,NOR2,AND2,OR2}.cir` — example gate netlists (deliverable 2) |
 | 3 | `03_run_spice_gates.py` | `Results/gate_spice_results.csv` — SPICE leakage, internal-node and output voltages |
 | 4 | `04_predict_ml_gates.py` | `Results/gate_ml_results.csv` — ML leakage from the four transistor models |
-| 5 | `05_analyze_gates.py` | `Results/gate_results_table_{total,vdd}.csv` (deliverable 6), `Plots/gate_parity_{total,vdd}.png` (deliverable 7), `Results/gate_composition_comparison.csv`, `Plots/gate_error_vs_conditions.png` |
+| 5 | `05_analyze_gates.py` | `Results/gate_results_table_{total,vdd}.csv` (deliverable 6), `Plots/gate_parity_{total,vdd}.png` (deliverable 7), `Results/gate_composition_comparison.csv`, `Plots/gate_error_vs_conditions.png`, `Results/gate_error_by_corner.csv` |
 | 6 | `06_diagnose_models_in_gates.py 12` | `Results/diag_per_transistor.csv`, `Results/diag_error_by_vds.csv` — diagnostic on 12 corners |
 
 Shared definitions (topology, sizing, corners, netlists, leakage composition) are in `Scripts/gate_common.py`.
@@ -142,6 +142,7 @@ model error is a larger relative one. All other cases are ≤ 0.32 % (median).
 | Kirchhoff composition vs plain sum | `Results/gate_composition_comparison.csv` |
 | Parity plots (deliverable 7) | `Plots/gate_parity_total.png`, `Plots/gate_parity_vdd.png` |
 | Error against temperature and VDD | `Plots/gate_error_vs_conditions.png` |
+| Error by quarter of the corners (temperature, VDD, NMOS / PMOS vth0) | `Results/gate_error_by_corner.csv` |
 | Per-transistor diagnostic (12 corners) | `Results/diag_per_transistor.csv`, `Results/diag_error_by_vds.csv` |
 
 **Open point:** section 5 asks to record "the internal node voltages from both" SPICE and ML. Step 4 uses the SPICE node voltages

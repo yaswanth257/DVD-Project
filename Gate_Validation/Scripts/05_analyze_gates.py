@@ -74,3 +74,19 @@ for gate in GATE_ORDER:
 axs[0].set_xlabel("temperature (C)"); axs[1].set_xlabel("VDD (V)")
 for a in axs: a.set_ylabel("ML error vs SPICE (%)"); a.axhline(0, color="k", lw=0.8); a.grid(alpha=0.3)
 axs[0].legend(markerscale=3); fig.tight_layout(); fig.savefig(GV / "Plots" / "gate_error_vs_conditions.png", dpi=150)
+
+# error against the corner conditions, by quarter of the 200 corners (50 corners = 900 runs each; error analysis in the report)
+from gate_common import CORNERS_CSV
+dc = d.merge(pd.read_csv(CORNERS_CSV).drop(columns=["vdd", "temp"]), on="corner")
+conditions = {"temp": dc.temp, "vdd": dc.vdd, "n_vth0": dc.n_vth0, "|p_vth0|": dc.p_vth0.abs()}
+rows = []
+for name, v in conditions.items():
+    q = pd.qcut(v, 4, labels=False)
+    for k in range(4):
+        e = dc.err_total[q == k].abs()
+        rows.append({"condition": name, "quarter": k + 1, "from": v[q == k].min(), "to": v[q == k].max(), "runs": len(e),
+                     "median err %": e.median(), "95th pct err %": e.quantile(0.95), "mean accuracy %": 100 - e.mean()})
+by_corner = pd.DataFrame(rows)
+by_corner.to_csv(GV / "Results" / "gate_error_by_corner.csv", index=False)
+print("\n=== Total leakage error by quarter of the corners (quarter 1 = lowest value) ===")
+print(by_corner.to_string(index=False, float_format=lambda v: f"{v:.4g}"))

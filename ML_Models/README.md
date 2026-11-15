@@ -314,10 +314,12 @@ Results/gate_region/runs/<case>__seed<s>.json    their training runs: validation
 Results/test_results.csv                         final models, test set
 Results/error_concentration.csv                  share of each mean error caused by the 5 worst rows (final models)
 Results/sign_rule_check.csv                      check of the current-sign rule (predict_signed)
+Results/test_error_by_condition.csv              final models, test set: median error per current by quarter of temperature, |vth0| and VDD
 Plots/parity_<case>.png                          final models: predicted vs SPICE, test set
 Notebooks/pmos_models.ipynb, nmos_models.ipynb   preprocessing, the five model types with the MSE loss, comparison (one per device type)
 Scripts/leakage_model.py                         feature code, split, MLP builder, LeakageModel loader + predict_signed (used by Part B)
 Scripts/check_sign_rule.py                       checks the sign rule of predict_signed -> Results/sign_rule_check.csv
+Scripts/error_by_condition.py                    test-set error against temperature, |vth0| and VDD -> Results/test_error_by_condition.csv
 Scripts/offstudy.py, run_offstudy.py             follow-up study: targets, splits, trainer (Huber loss, schedules), runs by stage
 Scripts/export_huber_models.py                   picks the better Huber seed per case on validation, installs NMOS_OFF / PMOS_OFF (first version)
 Scripts/train_on_models_gate_region.py           trains the final models of the ON (--cases ON) and OFF (--cases OFF) cases with the gate-region rows, installs them
@@ -342,7 +344,7 @@ Python 3 (developed under 3.12, re-run under 3.14) with the packages in [`../req
    `python3 ML_Models/Scripts/train_on_models_gate_region.py --cases all` (the final models of all four cases, one training seed
    each, 12175305; roughly 7 – 20 minutes per model on a laptop CPU)
 4. `ML_Models/Results/model_evaluation.ipynb` — comparison table, test-set results, parity plots
-5. `python3 ML_Models/Scripts/check_sign_rule.py`
+5. `python3 ML_Models/Scripts/check_sign_rule.py` and `python3 ML_Models/Scripts/error_by_condition.py`
 6. Follow-up study (optional): `python3 ML_Models/Scripts/run_offstudy.py --stage N` for N = 1 … 12 (the finished runs are kept in `Results/offstudy/`), then `Results/nmos_off_study.ipynb`
 
 Open each notebook from inside the repository (they locate the root by searching for `Data_Generation/`). All random

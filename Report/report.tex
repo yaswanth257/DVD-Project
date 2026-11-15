@@ -10,9 +10,16 @@
 \usepackage{float}
 \usepackage[font=small,labelfont=bf]{caption}
 \usepackage{enumitem}
-\usepackage[hidelinks]{hyperref}
+\usepackage{xcolor}
+\usepackage[colorlinks=true,linkcolor=black,citecolor=black,urlcolor=blue!65!black]{hyperref}
+\makeatletter\g@addto@macro\UrlBreaks{\do\_\do\.}\makeatother
+\Urlmuskip=0mu plus 1mu
+% links into the project repository: \gh (a file) and \ghdir (a folder)
+\newcommand{\ghurl}{https://github.com/yaswanth257/DVD-Project}
+\newcommand{\gh}[1]{\href{\ghurl/blob/master/#1}{\nolinkurl{#1}}}
+\newcommand{\ghdir}[1]{\href{\ghurl/tree/master/#1}{\nolinkurl{#1/}}}
 
-\graphicspath{{../ML_Models/Plots/}{../Gate_Validation/Plots/}{../Test_Circuit/Plots/}}
+\graphicspath{{../ML_Models/Plots/}{../Gate_Validation/Plots/}{../Test_Circuit/Plots/}{../Data_Generation/Data_Check/}}
 \setlength{\parindent}{0pt}
 \setlength{\parskip}{4pt}
 \setlist{nosep,leftmargin=1.2em}
@@ -24,12 +31,30 @@
 \large Digital VLSI Design Course Project Report}
 \author{\textbf{Team Phasers}\\[2pt]
 Rithik Reddy Palla (2024102005) \quad Sale Sangameshwar (2024102017)\\
-Regella KRS Kowshik Reddy (2024102053) \quad Gunda Yaswanth Vardhan (2024102012)}
+Regella KRS Kowshik Reddy (2024102053) \quad Gunda Yaswanth Vardhan (2024102012)\\[4pt]\normalsize Repository: \href{\ghurl}{\nolinkurl{github.com/yaswanth257/DVD-Project}}}
 \date{}
 
 \begin{document}
 \maketitle
 \vspace{-0.8cm}
+
+\section*{Summary}
+
+We simulated single NMOS and PMOS transistors in their ON and OFF states with SPICE, trained four ML model types for each of the four cases, and built the leakage of five gates and of a 3 bit carry lookahead adder from the chosen transistor models only. The chosen models are MLPs that predict $\log_{10}|I|$ from the 10 inputs plus 15 physics features, trained with a Huber loss. On total leakage every gate case and the full circuit meet the 99\% mean accuracy target.
+
+\begin{table}[H]
+\centering\small
+\begin{tabular}{@{}llrrr@{}}
+\toprule
+Level & Evaluated on & Median err \% & 95th pct err \% & Mean acc \%\\
+\midrule
+Transistor models & test set, 2,000 rows per case & 0.14 to 0.24 & 0.82 to 1.94 & 96.4 to 99.6\\
+Gates (Part B) & 18 gate and input cases $\times$ 200 corners & 0.18 & 0.75 & 99.74\\
+3 bit CLA (Part C) & 128 input vectors $\times$ 200 corners & 0.25 & 0.79 & 99.68\\
+\bottomrule
+\end{tabular}
+\caption{Final results. Gate and CLA rows are total leakage. Transistor rows are the range over the four cases of the average of $I_d, I_g, I_s, I_b$. The lowest transistor mean accuracy (NMOS OFF) is caused by a few rows where a current nearly cancels: 5 of the 2,000 test rows give most of it.}\label{tab:summary}
+\end{table}
 
 \section{Setup}
 
@@ -39,16 +64,17 @@ Model file & \texttt{45nm\_MGK.pm} (PTM 45 nm metal gate, high k)\\
 Nominal VDD & 0.9 V (the samples use 0.81 to 0.99 V)\\
 Channel length and widths & L = 45 nm, W = 45 to 360 nm (1 to 8 $\times$ Lmin)\\
 Test circuit & 3 bit carry lookahead adder (CLA), 42 gates, 204 transistors\\
-Simulator & ngspice 45.2 in batch mode. Every netlist has \texttt{.options gmin=1e-18 abstol=1e-18 reltol=1e-6 vntol=1e-9}\\
-Software & Python 3.14, PyTorch 2.15 (CPU), sklearn 1.9, XGBoost 3.4\\
+Simulator & ngspice 45.2 and ngspice 42 in batch mode (both give the same currents on the example netlists). Every netlist has \texttt{.options gmin=1e-18 abstol=1e-18 reltol=1e-6 vntol=1e-9}\\
+Software & Python 3.12 and 3.14, PyTorch 2.15 (CPU), sklearn 1.9, XGBoost 3.4\\
 Random seed & Only one seed was used in this project: \textbf{12175305}\\
+Repository & \href{\ghurl}{\nolinkurl{github.com/yaswanth257/DVD-Project}}. Every folder has a README with the full details, and the links in this report point to them. How to rerun everything: \gh{README.md}.\\
 Error measures & \textbf{Error} is $|{\rm ML}/{\rm SPICE}-1|$ in percent. \textbf{Median} shows the typical case. \textbf{95th percentile} shows the bad cases. \textbf{Mean accuracy} is 100\% minus the mean error. \textbf{Bias} is the median error with its sign.\\
 \bottomrule
 \end{tabularx}
 
 \section{Data generation}
 
-\textbf{Sampling.} For each of the four cases (NMOS ON, NMOS OFF, PMOS ON, PMOS OFF) every sample draws all inputs independently, as in Table~\ref{tab:ranges}. VDD is drawn first because the drain and source ranges depend on it.
+\textbf{Sampling.} For each of the four cases (NMOS ON, NMOS OFF, PMOS ON, PMOS OFF) every sample draws all inputs independently, with the ranges the assignment specifies (Table~\ref{tab:ranges}). VDD is drawn first because the drain and source ranges depend on it. The process parameters are drawn separately for NMOS and PMOS, each around its own nominal values in the model file. Scripts and the full description of how the datasets were built: \gh{Data_Generation/README.md}.
 
 \begin{table}[htbp]
 \centering\small
@@ -68,11 +94,15 @@ Vg, Vb & fixed by the case. ON: Vg = VDD for NMOS and 0 for PMOS. OFF: Vg = 0 fo
 \caption{Sampling ranges.}\label{tab:ranges}
 \end{table}
 
-\textbf{Netlists.} Each sample is one DC operating point of one transistor. Drain, gate, source and body each have their own voltage source. The width and temperature are written into the netlist and the five process values are set with \texttt{altermod}. ngspice prints the four source currents $I_d, I_g, I_s, I_b$. In a gate or circuit netlist all NMOS share one process draw and all PMOS share another. Example netlists for the four cases, five gates and the CLA are in the repository.
+\textbf{Netlists.} Each sample is one DC operating point of one transistor. Each of the four cases has its own single transistor netlist, in which drain, gate, source and body each have their own voltage source. The width and temperature are written into the netlist and the five process values are set with \texttt{altermod}. ngspice prints the four source currents $I_d, I_g, I_s, I_b$. The gate and circuit netlists use the same simulator options as the transistor netlists. Within one PVT corner of a gate or circuit netlist, all NMOS share one process draw and all PMOS share another. Example netlists: \ghdir{Data_Generation/Netlists} (the four cases), \ghdir{Gate_Validation/Netlists} (the five gates) and \gh{Test_Circuit/Netlists/CLA3.cir} (the CLA).
 
-\textbf{Split.} Random 80/10/10 split of each dataset. With 20,000 rows this gives 16,000 training, 2,000 validation and 2,000 test rows. All choices were made on the validation set. The test set was used once at the end.
+\textbf{Dataset format.} Every dataset is a CSV file with 16 columns in the order the assignment requires: the 12 inputs $vdd$, $temp$, $w$, $vd$, $vs$, $vg$, $vb$, $vth0$, $toxe$, $ndep$, $u0$, $xj$, followed by the four terminal currents $id$, $ig$, $is$, $ib$. Voltages are in V, temperature in \textdegree C, $w$, $toxe$ and $xj$ in m, and currents in A. The currents are those of the four terminal voltage sources, so their sign gives the direction. Since $vg$ and $vb$ are fixed within a case, the models use the other 10 inputs. Each case has three files in \ghdir{Data_Generation/Datasets}, for example \texttt{NMOS\_ON.csv} (10,000 rows, the submitted dataset), \texttt{NMOS\_ON\_20k.csv} (20,000 rows, used for training) and \texttt{NMOS\_ON\_gate\_region.csv} (the 4,000 extra rows explained below).
 
-\subsection{Why 10k samples, then 20k, then 4k more}
+\textbf{Split.} Random 80/10/10 split of each dataset with the fixed seed 12175305. With 20,000 rows this gives 16,000 training, 2,000 validation and 2,000 test rows. The extra rows of the third stage are split the same way, and only their training part is added to the training data. All choices were made on the validation set. The test set was used once at the end.
+
+\subsection{Why 10k samples, then 20k, then 4k more}\label{sec:growth}
+
+The data was built in three stages (Table~\ref{tab:growth}). The 10,000 row files are kept unchanged as the submitted datasets (deliverable 1). The 20,000 row files keep these rows, add 10,000 new draws with the same sampling, and are the files the models are trained on. The third stage adds 4,000 rows to each of the four cases.
 
 \begin{table}[htbp]
 \centering\small
@@ -81,7 +111,7 @@ Vg, Vb & fixed by the case. ON: Vg = VDD for NMOS and 0 for PMOS. OFF: Vg = 0 fo
 Stage & Rows & Reason & Evidence\\
 \midrule
 First set & 10,000 & The assignment asks for 10,000 samples per case. These are the submitted datasets. & Passed the Kirchhoff and trend checks, so we trusted the simulation setup before making it bigger.\\
-Extended set & 20,000 & The assignment allows more samples if accuracy needs it. A 10k set leaves only 8,000 rows for training. & NMOS OFF, trained on 4k, 8k, 12k and 16k rows: median error 0.33, 0.22, 0.14, 0.13\% and 95th percentile 3.7, 2.4, 1.35, 1.16\%. Going from 8k to 16k nearly halved the error and the curve flattens after 12k, so we stopped at 20k.\\
+Extended set & 20,000 & The assignment allows more samples if accuracy needs it. A 10k set leaves only 8,000 rows for training. & Learning curve on the 10k PMOS OFF data (MLP, average of 3 seeds): median error 2.51, 1.87, 0.96, 1.39\% and 95th percentile 18.5, 11.2, 6.1, 7.5\% for 1,750, 3,500, 5,250 and 7,000 training rows. The error was still falling, so we doubled the data. A later check with the final training recipe on NMOS OFF (4k, 8k, 12k and 16k rows: median 0.33, 0.22, 0.14, 0.13\%) confirmed the gain and showed the curve flattening after 12k.\\
 Extra gate rows & +4,000 per model & Gates use transistors in narrow corners of the input space that uniform sampling almost never reaches (below). & Gate median error fell from 4.2\% (first version) to 0.34\% (ON rows and Kirchhoff step) and then to 0.18\% (OFF rows).\\
 \bottomrule
 \end{tabularx}
@@ -93,11 +123,11 @@ Extra gate rows & +4,000 per model & Gates use transistors in narrow corners of 
 \item \textbf{ON transistors.} Inside a gate an ON transistor connects a node to a supply rail, so its drain and source are only 20 \textmu V to 1 mV apart. Only 0.2\% of the uniform rows have $|V_{ds}|<1$ mV. There the ON models made large errors on gate and body current. We added 4,000 rows per ON case with both terminals close to a rail.
 \item \textbf{OFF transistors.} After the ON fix the leftover error was in the channel current of OFF transistors with $|V_{ds}|>0.1$ V. In our gates 52\% of the 8,400 OFF transistor cases (18 gate cases $\times$ 200 corners) have drain and source at opposite rails, but only 16 of the 20,000 uniform rows are within 2\% of VDD of that corner. We added 4,000 rows per OFF case from these corners.
 \end{itemize}
-These rows are single transistor simulations with their own random draws. No gate result was used for training. They do not follow the Section 4 distribution and we chose their region after looking at gate results. On the uniform validation rows they make the median error 0.02 to 0.10 points worse. Rows that fail the data check were dropped, which keeps 3,911 / 4,000 / 3,996 / 3,915 rows for NMOS ON / NMOS OFF / PMOS ON / PMOS OFF.
+These rows are single transistor simulations with their own random draws. No gate result was used for training. They do not follow the uniform sampling that the assignment specifies (here Vd and Vs are concentrated near the rails), and we chose their region after looking at gate results. They are made by \gh{Data_Generation/Scripts/generate_gate_region_data.py}. On the uniform validation rows they make the median error 0.02 to 0.11 points worse. Rows that fail the data check were dropped, which keeps 3,911 / 4,000 / 3,996 / 3,915 rows for NMOS ON / NMOS OFF / PMOS ON / PMOS OFF.
 
 \subsection{Data check}
 
-All four 20k datasets pass: columns in the required order, no missing or duplicate rows, no zero currents, every input inside its range, and Vg and Vb correct for the case. No row was removed.
+All four 20k datasets pass: columns in the required order, no missing or duplicate rows, no zero currents, every input inside its range, and Vg and Vb correct for the case. No row was removed. Notebook and result tables: \ghdir{Data_Generation/Data_Check}.
 
 \begin{table}[htbp]
 \centering\small
@@ -109,29 +139,142 @@ Kirchhoff: largest $|I_d+I_g+I_s+I_b|$ / largest current of the row & $1.5\times
 Trend checks passed (of 3) & 3 & 3 & 3 & 3\\
 \bottomrule
 \end{tabularx}
-\caption{Data check. The Kirchhoff limit is $10^{-3}$. The three trends are: OFF current rises with temperature (NMOS $\times$2.9, PMOS $\times$2.6 from minus 40 to 125 \textdegree C), OFF current falls as $|$vth0$|$ rises, and gate current falls as toxe rises. The plots are in \texttt{Data\_Generation/Data\_Check}.}
+\caption{Data check. The Kirchhoff limit is $10^{-3}$. The three trends are: OFF current rises with temperature (NMOS $\times$2.9, PMOS $\times$2.6 from minus 40 to 125 \textdegree C), OFF current falls as $|$vth0$|$ rises, and gate current falls as toxe rises. Figure~\ref{fig:trends} shows the three trend plots.}
 \end{table}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.9\linewidth]{fig2_off_current_vs_temperature.png}\\[2pt]
+\includegraphics[width=0.9\linewidth]{fig3_off_current_vs_vth0.png}\\[2pt]
+\includegraphics[width=\linewidth]{fig4_gate_current_vs_toxe.png}
+\caption{The three trend plots of the data check (20,000 rows per case; the panel titles are the figure numbers in \texttt{Data\_Generation/Data\_Check}). Top: OFF current against temperature. Middle: OFF current against $|$vth0$|$ in three temperature bands. Bottom: gate current against toxe. Lines are medians and bands the middle 50\% of the rows.}\label{fig:trends}
+\end{figure}
 
 \section{Transistor models}
 
-\textbf{Inputs and targets.} Each model has 25 inputs: the 10 raw inputs (vdd, temp, w, vd, vs, vth0, toxe, ndep, u0, xj) and 15 derived ones (voltage differences such as $V_{gs}$ and $V_{ds}$, the gate overdrive divided by the thermal voltage, $1/T$, $\log W$ and $1/t_{ox}$ terms). Vg and Vb are not inputs because the case fixes them. The targets are $\log_{10}|I|$ of the four currents, because each current covers 3 to 10 decades. The sign is added afterwards by a simple rule that holds for every row of every dataset. Inputs and targets are standardised using the training rows only.
+We trained four model types for each of the four cases: a random forest, XGBoost, polynomial ridge regression and an MLP (a neural network). We first describe the preprocessing that all of them share and then, for each model type, its own preprocessing, its first result and what we changed to improve it. The training notebooks are \gh{ML_Models/Notebooks/pmos_models.ipynb} and \gh{ML_Models/Notebooks/nmos_models.ipynb}; the complete model study, with per-current tables, is in \gh{ML_Models/README.md}. Unless marked otherwise, every number in this section is on the validation set (2,000 rows per case, average of the four currents).
+
+\subsection{Preprocessing shared by all models}\label{sec:prep}
+
+\textbf{Inputs.} The 10 raw inputs are vdd, temp, w, vd, vs, vth0, toxe, ndep, u0 and xj. Vg and Vb are not used: in each case they are either constant or equal to VDD, so they add no information (and a constant column cannot be standardised).
+
+\textbf{Physics features.} Leakage is mostly sub-threshold channel current and gate tunnelling. The sub-threshold current is
+\[
+I \approx I_0\,\frac{W}{L}\,e^{(V_{gs}-V_{th})/(n V_t)}\left(1-e^{-V_{ds}/V_t}\right),\qquad V_t = \frac{kT}{q},
+\]
+so $\log|I|$ becomes almost a straight line in the right combinations of the inputs. We compute 15 such features once, before the split, and give them to every model (Table~\ref{tab:features}), so each model has 25 inputs. Some of them are combinations of raw inputs (for example $V_{ds}=V_d-V_s$). This redundancy helps the trees, which cannot form such combinations themselves. The feature code is \texttt{make\_features} in \gh{ML_Models/Scripts/leakage_model.py}.
 
 \begin{table}[htbp]
 \centering\small
-\begin{tabularx}{\linewidth}{@{}lX@{}}
+\begin{tabularx}{\linewidth}{@{}llX@{}}
 \toprule
-Model type & Main settings\\
+Group & Features & Why\\
 \midrule
-Random forest & 300 trees, each split looks at 50\% of the features\\
-XGBoost & learning rate 0.05, depth 4, up to 10,000 trees with early stopping\\
-Polynomial ridge & degree 1 to 3 and alpha $10^{-4}$ to 100 tried on validation (best: degree 3, alpha 0.01)\\
-MLP (MSE) & 25 inputs, hidden layers 128, 64, 32 and 16 or 32, 4 outputs. SiLU, MSE loss, AdamW (learning rate 0.01), batch 256, early stopping\\
-MLP (Huber) & same network with a Huber loss (width 0.002 in standardised units) and 3,000 epochs\\
-\best{MLP (Huber) + gate rows} & same recipe, trained on the 16,000 training rows plus 80\% of the extra gate rows. \textbf{This is our final model}\\
+Terminal differences & $V_{gs}, V_{gd}, V_{ds}, V_{bs}, V_{bd}$ & currents depend on voltage differences\\
+Effective source & $V_{gs,\rm eff}$, $V_{bs,\rm eff}$, $|V_{ds}|$ & the source is the lower of Vd and Vs for NMOS and the higher for PMOS\\
+Sub-threshold & $(V_{gs,\rm eff}-|{\rm vth0}|)/V_t$, $\log(1-e^{-|V_{ds}|/V_t})$, $1/T$, $\log W$ & the exponents and the prefactor of the equation above\\
+Gate tunnelling & $1/t_{ox}$, $V_{gs}/t_{ox}$, $V_{gd}/t_{ox}$ & tunnelling grows with the oxide field, about $V/t_{ox}$\\
 \bottomrule
 \end{tabularx}
-\caption{Model types and their main settings.}
+\caption{The 15 physics features added to the 10 raw inputs.}\label{tab:features}
 \end{table}
+
+\textbf{Targets.} Each model predicts $\log_{10}|I|$ of the four currents. Each current spans 3 to 10 decades (the PMOS ON drain current goes from $1.6\times10^{-12}$ to $2.8\times10^{-4}$ A), so a model trained on amperes would learn only the largest values. An error in $\log_{10}|I|$ is a relative error in the current, which is what we measure. The sign is not learned: in every case $I_g$, $I_b$ and one channel terminal have a fixed sign, and the remaining terminal takes the sign that makes the four currents add up to zero. This rule holds for every row of every dataset (\texttt{SIGN\_RULES} in \gh{ML_Models/Scripts/leakage_model.py}, checked by \gh{ML_Models/Scripts/check_sign_rule.py}).
+
+\textbf{Scaling.} Standardisation, $z=(x-\text{mean})/\text{std}$, uses the mean and std of the training rows only, so nothing leaks from the validation and test rows. The inputs are standardised for the polynomial model and the MLP, because they range from about $10^{-9}$ (toxe) to $10^{18}$ (ndep). The trees only compare thresholds and get the raw values. The four log targets are standardised for the MLP only, so that each current has the same weight in its loss.
+
+\textbf{No outliers removed.} Every row is a valid SPICE result. The very small currents are real physics, and removing them would bias the models. The 80/10/10 split is made once, so all models use exactly the same training, validation and test rows.
+
+\subsection{Random forest}\label{sec:rf}
+
+\textbf{Preprocessing.} Raw 25 inputs and $\log_{10}|I|$ targets. One forest predicts all four currents.
+
+\textbf{Settings.} 300 trees, each split looks at a random 50\% of the features, and the trees grow until each leaf holds one sample.
+
+\textbf{Result.} Median error 9.8 to 14.3\% and 95th percentile 47 to 56\% (Table~\ref{tab:compare}).
+
+\textbf{Why it stays poor.} A leaf predicts the average of its training rows, so the forest returns a fine staircase instead of a smooth curve. With 16,000 rows spread over 25 inputs and currents that change by several decades, each step is still several percent wide. We kept the forest as the baseline and did not tune it further, because boosting (next) fixes exactly this weakness.
+
+\subsection{XGBoost}\label{sec:xgb}
+
+\textbf{Preprocessing.} The same as for the forest: raw inputs and $\log_{10}|I|$ targets. One model predicts all four currents; each boosting round adds one tree per current.
+
+\textbf{Settings and tuning.} Learning rate 0.05, and each tree sees a random 80\% of the rows and 80\% of the features. We tried tree depths 4, 5, 6 and 8 on the first 10,000-sample data and depth 4 was best: many small trees beat fewer deep ones. Up to 10,000 trees are grown, and training stops after 200 rounds without validation improvement.
+
+\textbf{Result.} Median error 2.9 to 3.5\% and 95th percentile 12.6 to 20.7\%, about four times better than the forest, because every new tree fits the error that the trees before it left. The OFF models stopped early (2,478 and 1,826 trees) but the ON models used almost all 10,000 trees, so they were still improving slowly. Even so, the output is still a sum of steps. The mean error of the OFF models is large (69\% for NMOS OFF) because of near cancelled currents: in a few rows the drain or source current is the small difference between the channel current and the gate and junction leakage, so a tiny absolute error becomes a huge percentage.
+
+\subsection{Polynomial ridge regression}\label{sec:poly}
+
+\textbf{Preprocessing: the extra polynomial features.} A linear model on the 25 inputs can only fit straight lines, so this model first builds new features: all products of the standardised inputs up to a chosen degree. Degree 2 adds every square and every pair product ($x_1^2$, $x_1x_2$, \dots), and degree 3 adds every cube and triple product ($x_1^3$, $x_1^2x_2$, $x_1x_2x_3$, \dots). With 25 inputs this gives 25, 350 or 3,275 features. Because the products have very different spreads they are standardised again, and a ridge regression is fitted on them: least squares plus the penalty $\alpha\sum w^2$, which keeps the thousands of weights small.
+\[
+\text{standardised inputs} \;\rightarrow\; \text{all products up to the degree} \;\rightarrow\; \text{standardise} \;\rightarrow\; \text{ridge}(\alpha)
+\]
+The physics features make $\log|I|$ already close to linear, so low-degree products can model much of what is left.
+
+\textbf{Tuning.} We trained every combination of degree 1, 2 and 3 with $\alpha = 10^{-4}$, 0.01, 1 and 100, and kept the one with the lowest validation median (Table~\ref{tab:poly}). The degree matters far more than $\alpha$: at degree 3, $\alpha$ changes the median by at most 0.25 points, except $\alpha=100$ for NMOS ON (0.7 points worse). Degree 4 was not possible, because it needs 23,750 features, more than the 16,000 training rows.
+
+\begin{table}[htbp]
+\centering\small
+\begin{tabular}{@{}lrcccc@{}}
+\toprule
+Degree & Features & NMOS ON & NMOS OFF & PMOS ON & PMOS OFF\\
+\midrule
+1 (linear) & 25 & 49.4 & 26.7 & 40.4 & 30.0\\
+2 & 350 & 15.6 & 18.0 & 16.3 & 21.1\\
+3 & 3,275 & \best{5.79} & \best{13.7} & \best{4.46} & \best{14.6}\\
+\bottomrule
+\end{tabular}
+\caption{Polynomial ridge: validation median error in \% for each degree, with the best $\alpha$ for each cell. The chosen models are degree 3 with $\alpha=0.01$ ($10^{-4}$ for PMOS OFF).}\label{tab:poly}
+\end{table}
+
+\textbf{Result and limit.} The chosen degree-3 models reach a median of 4.5 to 5.8\% for the ON cases but only 13.7 to 14.6\% for the OFF cases ($R^2$ 0.87). Each extra degree cuts the error strongly, but the next degree does not fit in the data. A polynomial is smooth and global, so it cannot follow the sharp dips of $\log|I|$ where an OFF current nearly cancels, which is why the OFF cases stay poor.
+
+\subsection{MLP (neural network)}\label{sec:mlp}
+
+\textbf{Preprocessing.} Standardised inputs and standardised log targets, both with the mean and standard deviation of the training rows.
+
+\textbf{First trials.} Before the final setup we compared activations, optimisers and regularisation on the first 10,000-sample PMOS ON data (70/15/15 split, Table~\ref{tab:mlptrials}). SiLU won: it is smooth, so the predicted current has no kinks (ReLU fits straight pieces), and it does not saturate like tanh and sigmoid. Adam with a learning rate of 0.01 trained best. Dropout made the error ten times worse, because the noise it adds limits the precision, so we kept only a small weight decay.
+
+\begin{table}[htbp]
+\centering\small
+\begin{tabular}{@{}lr@{\hspace{2em}}lr@{\hspace{2em}}lr@{}}
+\toprule
+Activation & Median & Optimiser & Median & Regularisation & Median\\
+\midrule
+\best{SiLU} & \best{0.38\%} & \best{Adam, lr 0.01} & \best{0.22\%} & none & 0.39\%\\
+tanh & 0.56\% & Adam, lr 0.001 & 0.32\% & \best{weight decay $10^{-4}$} & \best{0.38\%}\\
+sigmoid & 0.74\% & Adam, lr $10^{-4}$ & 0.42\% & weight decay + dropout 0.1 & 3.50\%\\
+ReLU & 1.68\% & RMSprop & 0.45\% & & \\
+ & & SGD + momentum & 1.58\% & & \\
+\bottomrule
+\end{tabular}
+\caption{First MLP trials on the 10,000-sample PMOS ON data: validation median error. The optimisers were compared on a 128-128-128 network. Sigmoid was still improving at the 3,000-epoch limit.}\label{tab:mlptrials}
+\end{table}
+
+\textbf{Network and first result.} 25 inputs, hidden layers of 128, 64, 32 and 16 or 32 neurons, and 4 outputs (about 14,000 weights). AdamW with a learning rate of 0.01, halved after 50 epochs without validation improvement, weight decay $10^{-4}$, batch 256, and early stopping after 300 epochs without improvement. The last hidden layer was chosen per case on the validation median: 32 neurons for NMOS ON (0.24\% against 0.39\%) and PMOS OFF (0.33\% against 0.42\%), 16 for NMOS OFF (0.40\% against 0.85\%) and PMOS ON (0.34\% against 0.43\%). With the MSE loss this first MLP reached a median of 0.24 to 0.40\%, already about ten times better than XGBoost (row ``MLP (MSE)'' of Table~\ref{tab:compare}).
+
+\textbf{Improvement 1: Kirchhoff loss (not kept).} We added the penalty $\lambda\cdot\mathrm{mean}\big[\big(\sum_k s_k|\hat I_k| \,/\, \sum_k |\hat I_k|\big)^2\big]$, with $s_k$ the true signs, which pushes the four predicted currents to add up to zero; $\lambda$ was 10, 30 or 100. The predictions then obeyed Kirchhoff's law 5 to 10 times better and the mean error of the OFF models dropped (NMOS OFF 8.5 to 7.3\%, PMOS OFF 1.8 to 1.5\%). But the median did not improve in any case (NMOS ON even went from 0.24 to 0.60\%), and $\lambda=100$ was unstable. We did not keep it.
+
+\textbf{Improvement 2: Huber loss.} MSE squares the error, so the few rows where a current nearly cancels, and $\log|I|$ dips sharply, dominate both the training and the choice of the best epoch. The result also depended on luck: with MSE the NMOS OFF median was 0.40, 1.07 or 0.60\% for three training seeds. The Huber loss is quadratic for errors below a width $\beta$ and linear above it, so those rows lose their excess weight. We trained for 3,000 epochs without early stopping (keeping the epoch with the lowest validation loss) and chose $\beta$ on validation (Table~\ref{tab:huber}): from $\beta = 0.05$ down the error falls steadily, and 0.002 is the best. The median fell 2.3 to 3.7 times in every case (row ``MLP (Huber)'' of Table~\ref{tab:compare}) and the seed spread became small: over four training seeds, run on the IIIT Turing cluster, the NMOS OFF test median stayed between 0.11 and 0.14\%. The full study of this choice, including the attempts that did not help, is in \gh{Report/error_analysis_NMOS_OFF.md} (runs in \ghdir{ML_Models/Results/offstudy}, four-seed check in \ghdir{ML_Models/Results/cluster_huber}).
+
+\begin{table}[htbp]
+\centering\small
+\begin{tabular}{@{}lcccccccc@{}}
+\toprule
+ & MSE & \multicolumn{7}{c}{Huber, width $\beta$}\\
+\cmidrule(l){3-9}
+ & & 0.2 & 0.1 & 0.05 & 0.02 & 0.01 & 0.005 & 0.002\\
+\midrule
+Median error & 0.74 & 0.35 & 0.39 & 0.29 & 0.24 & 0.18 & 0.16 & \best{0.12}\\
+95th percentile & 4.34 & 2.12 & 2.20 & 1.78 & 1.44 & 1.17 & 1.13 & \best{1.08}\\
+\bottomrule
+\end{tabular}
+\caption{NMOS OFF, validation error in \% for the MSE loss and for Huber losses of different width (each value is the average of the same two training seeds).}\label{tab:huber}
+\end{table}
+
+\textbf{Improvement 3: extra gate rows (final model).} The same recipe, trained on the 16,000 training rows plus 80\% of the 4,000 extra rows per case from the gate operating region (both terminals near a rail for the ON models; drain and source at the rails or at a stack node for the OFF models). Validation uses the 2,000 validation rows plus 10\% of the extra rows. In the extra rows with $|V_{ds}|<10$ mV, $I_d$ and $I_s$ are left out of the loss, because, when the leakage of a gate is computed, the channel current of an ON transistor is taken from Kirchhoff's current law at its internal node instead of from the model. Each case is trained with one seed (12175305) for 3,000 epochs, which takes 6 to 24 minutes on a CPU (script \gh{ML_Models/Scripts/train_on_models_gate_region.py}, runs in \ghdir{ML_Models/Results/gate_region}). On the uniform validation rows this costs 0.02 to 0.11 points of median error (last row of Table~\ref{tab:compare}), but the gate error falls from 1.42 to 0.18\% (Table~\ref{tab:steps}).
+
+\subsection{Comparison and final choice}
 
 \begin{table}[htbp]
 \centering\scriptsize
@@ -144,23 +287,22 @@ Random forest & 0.988 / 14.3 / 56.1 & 0.920 / 10.2 / 47.5 & 0.988 / 14.2 / 54.4 
 XGBoost & 0.999 / 3.14 / 14.4 & 0.982 / 3.45 / 20.7 & 0.999 / 2.86 / 12.6 & 0.985 / 3.33 / 19.4\\
 Polynomial ridge & 0.996 / 5.79 / 28.0 & 0.869 / 13.7 / 67.0 & 0.997 / 4.46 / 22.1 & 0.868 / 14.6 / 77.3\\
 MLP (MSE) & 1.000 / 0.24 / 1.30 & 0.976 / 0.40 / 2.96 & 1.000 / 0.34 / 1.62 & 0.990 / 0.33 / 2.02\\
-MLP (Huber) & 1.000 / \best{0.12} / \best{0.80} & 0.994 / \best{0.13} / \best{1.15} & 1.000 / \best{0.10} / \best{0.71} & 0.995 / \best{0.12} / \best{0.86}\\
+MLP + Kirchhoff loss & 1.000 / 0.60 / 3.16 & 0.990 / 0.41 / 2.83 & 1.000 / 0.43 / 2.15 & 0.991 / 0.35 / 2.25\\
+MLP (Huber) & 1.000 / \best{0.10} / \best{0.66} & 0.992 / \best{0.12} / \best{1.02} & 1.000 / \best{0.09} / \best{0.62} & 0.995 / \best{0.12} / \best{0.86}\\
 \midrule
 \best{MLP (Huber) + gate rows} & 1.000 / 0.15 / 0.84 & 0.994 / 0.23 / 1.88 & 1.000 / 0.15 / 0.84 & 0.996 / 0.15 / 1.19\\
 \bottomrule
 \end{tabularx}
-\caption{Model comparison on the validation set (2,000 rows per case, average of the four currents). Each cell shows $R^2$ (of $\log|I|$) / median error in \% / 95th percentile error in \%. Bold is the best of the first five rows.}\label{tab:compare}
+\caption{Model comparison on the validation set (2,000 rows per case, average of the four currents). Each cell shows $R^2$ (of $\log|I|$) / median error in \% / 95th percentile error in \%. Bold is the best of the first six rows. The last row is the final model. Per-current values: \texttt{validation\_comparison\_*.csv} in \ghdir{ML_Models/Results} and \gh{ML_Models/Results/model_evaluation.ipynb}.}\label{tab:compare}
 \end{table}
 
 \textbf{Why we chose this model.}
 \begin{itemize}
-\item \textbf{MLP over trees and polynomials.} The MLP is about ten times better in median error in all four cases (for example 0.24\% against 3.14\% for XGBoost on NMOS ON). The currents change smoothly over many decades. Trees give step like answers and a polynomial cannot follow the exponential rise of leakage with voltage and temperature.
-\item \textbf{Huber loss over MSE.} A few rows have a current that almost cancels another one, so $\log|I|$ drops sharply there. MSE spends its effort on those rows and the Huber loss limits their weight. It cut the median error by about 2 to 3.5 times in every case.
-\item \textbf{Kirchhoff loss not used.} We also tried a penalty for currents that do not add up to zero. Its median error was no better than the plain MLP in any case.
+\item \textbf{MLP over trees and polynomials.} The MLP is about ten times better in median error in all four cases (0.24\% against 3.14\% for XGBoost on NMOS ON). The currents change smoothly over many decades: trees give step like answers, and a polynomial of degree 3 cannot follow the sharp dips of the OFF currents.
+\item \textbf{Huber loss over MSE.} It cut the median error 2.3 to 3.7 times in every case and removed the dependence on the training seed.
+\item \textbf{Kirchhoff loss not used.} It lowered only the OFF mean errors, never the median.
 \item \textbf{Gate rows added.} The last row of Table~\ref{tab:compare} is a little worse on uniform rows. We accept this because the gate error is much smaller (Table~\ref{tab:steps}).
 \end{itemize}
-
-\textbf{How training happened.} Each final model trains for 3,000 epochs with AdamW. The learning rate starts at 0.01 and is halved after 50 epochs without validation improvement. After training we keep the epoch with the lowest validation loss. In the extra rows with $|V_{ds}|<10$ mV the $I_d$ and $I_s$ are left out of the loss, because the gate step below takes the ON channel current from Kirchhoff's law instead. The network has 14,260 weights and one run takes about 6 to 24 minutes on a CPU.
 
 \begin{table}[htbp]
 \centering\small
@@ -173,23 +315,23 @@ Median error & 0.15\% & 0.24\% & 0.15\% & 0.14\%\\
 95th percentile error & 0.82\% & 1.94\% & 0.83\% & 1.11\%\\
 \bottomrule
 \end{tabular}
-\caption{Final transistor models on the test set, average of $I_d, I_g, I_s, I_b$. The four model files are in \texttt{ML\_Models/Saved\_Models}.}\label{tab:final}
+\caption{Final transistor models on the test set, average of $I_d, I_g, I_s, I_b$. The four model files are in \ghdir{ML_Models/Saved_Models}; per-current results in \gh{ML_Models/Results/test_results.csv}.}\label{tab:final}
 \end{table}
 
 \begin{figure}[H]
 \centering
 \includegraphics[width=\linewidth]{parity_NMOS_OFF.png}
-\caption{Predicted against SPICE current for NMOS OFF on the test set (log axes). This is the hardest case, so we show only this one. The other three are tighter and are in \texttt{ML\_Models/Plots}.}
+\caption{Predicted against SPICE current for NMOS OFF on the test set (log axes). This is the hardest case, so we show only this one. The other three are tighter and are in \ghdir{ML_Models/Plots}.}
 \end{figure}
 
-\section{How the gate leakage is estimated}
+\section{How the gate leakage is estimated}\label{sec:gatemethod}
 
-A gate has two to six transistors, and each transistor is covered by one of the four models: NMOS ON, NMOS OFF, PMOS ON or PMOS OFF. Each model returns four currents $(I_d, I_g, I_s, I_b)$. Here is how these are turned into one leakage number for a gate, for one input pattern at one corner. A corner is one random draw of VDD, temperature and process values.
+A gate has two to six transistors, and each transistor is covered by one of the four models: NMOS ON, NMOS OFF, PMOS ON or PMOS OFF. Each model returns four currents $(I_d, I_g, I_s, I_b)$. Here is how these are turned into one leakage number for a gate, for one input pattern at one corner. A corner is one random draw of VDD, temperature and process values. Code: \gh{Gate_Validation/Scripts/04_predict_ml_gates.py} and \texttt{compose\_currents} in \gh{Gate_Validation/Scripts/gate_common.py}; the full description, with the diagnostic that led to the Kirchhoff step, is in \gh{Gate_Validation/README.md}.
 
 \begin{enumerate}
 \item \textbf{Get the voltages.} Following the assignment, the SPICE run of the gate gives the voltage of the output and of the internal nodes (such as the middle of a series stack). The inputs are exactly 0 or VDD. From these every transistor gets its four terminal voltages.
 \item \textbf{Pick the model.} The type of the transistor (NMOS or PMOS) and its gate voltage decide which of the four models is used. An NMOS with its gate at VDD is ON and one with its gate at 0 is OFF. A PMOS is the opposite. For AND2 and OR2 the gate voltage of the last inverter is the internal node of the first stage.
-\item \textbf{Predict the currents.} The model gets the terminal voltages, the width, VDD, temperature and the process values of the corner. It returns $I_d, I_g, I_s, I_b$. The models give sizes only and the sign comes from the rule in Section 3.
+\item \textbf{Predict the currents.} The model gets the terminal voltages, the width, VDD, temperature and the process values of the corner. It returns $I_d, I_g, I_s, I_b$. The models give sizes only. The sign comes from a fixed rule: $I_g$, $I_b$ and one channel terminal always have the same sign for the case, and the other channel terminal takes the sign that makes the four currents add up to zero.
 \item \textbf{Combine the currents.} The gate leakage is the current taken from the VDD supply plus the current taken by inputs that are at logic 1. In terms of terminals: add up all currents at transistor terminals tied to VDD (and to inputs at logic 1) and change the sign. For OFF transistors we use the model currents directly. For ON transistors we use only the model's $I_g$ and $I_b$. Their channel current is solved from Kirchhoff's current law, which says that the currents going into an internal node must add up to zero.
 \end{enumerate}
 
@@ -200,6 +342,21 @@ A gate has two to six transistors, and each transistor is covered by one of the 
 \section{Gate results}
 
 We simulated 5 gates, 18 input cases, at 200 corners each (3,600 SPICE runs, used for evaluation only). Sizes (L = 45 nm): INV Wn/Wp = 90/180 nm, NAND2 180/180 nm, NOR2 90/360 nm. AND2 and OR2 are a NAND2 or NOR2 followed by an INV and are simulated as one netlist.
+
+The ML prediction is compared with SPICE on every run using the SPICE and ML median, the bias, the median error and the 95th percentile error. This is done for two leakage definitions: the total leakage (VDD supply plus inputs at logic 1) and the leakage from the VDD supply alone, both defined the same way in SPICE and ML. Parity plots compare every prediction with its SPICE value on log axes (Figure~\ref{fig:parity}, left for total leakage and middle for VDD only). All 3,600 points lie close to the diagonal over two decades of leakage.
+
+\begin{table}[htbp]
+\centering\small
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+Leakage & SPICE median (A) & ML median (A) & Bias \% & Median err \% & 95th pct err \% & Mean acc \%\\
+\midrule
+Total & 1.552e$-$7 & 1.550e$-$7 & $-$0.07 & 0.18 & 0.75 & 99.74\\
+VDD only & 1.201e$-$7 & 1.198e$-$7 & $-$0.10 & 0.22 & 1.02 & 99.66\\
+\bottomrule
+\end{tabular}
+\caption{Gate results over all 18 gate and input cases together (3,600 runs). Total is the VDD supply plus inputs at logic 1.}\label{tab:gate_summary}
+\end{table}
 
 \begin{table}[htbp]
 \centering\footnotesize
@@ -230,83 +387,104 @@ OR2 & 11 & 1.45e$-$7 & 1.46e$-$7 & 0.01 & 0.14 & 0.84 & 99.77\\
 \textbf{All} &  & 1.55e$-$7 & 1.55e$-$7 & $-$0.07 & 0.18 & 0.75 & 99.74\\
 \bottomrule
 \end{tabular}
-\caption{Gate results for total leakage (VDD supply plus inputs at logic 1), 200 corners per row. Bold marks the best and worst cases.}\label{tab:gates}
+\caption{Gate results for total leakage (VDD supply plus inputs at logic 1), 200 corners per row. Bold marks the best and worst cases. Files: \gh{Gate_Validation/Results/gate_results_table_total.csv} and, for the VDD-only leakage, \gh{Gate_Validation/Results/gate_results_table_vdd.csv}.}\label{tab:gates}
 \end{table}
 
-\textbf{Most and least accurate.} The most accurate cases are AND2 with inputs 11 (median 0.12\%) and 00, and OR2 with 10 and 11 (0.14\%). The least accurate are the NOR2 cases. NOR2 00 has the highest median (0.32\%) and NOR2 11 has the highest 95th percentile (1.32\%). Every case has a median error below 0.35\% and a mean accuracy above 99.6\%, so the 99\% target is met for every gate and input.
+\textbf{Most and least accurate.} The most accurate cases are AND2 with inputs 11 (median 0.12\%) and 00, and OR2 with 10 and 11 (0.14\%). The least accurate are the NOR2 cases. NOR2 00 has the highest median (0.32\%) and NOR2 11 has the highest 95th percentile (1.32\%). Every case has a median error below 0.35\% and a mean accuracy above 99.6\%, so on total leakage the 99\% mean accuracy target is met for every gate and input.
+
+\textbf{VDD only.} Over all runs the mean accuracy is 99.66\% and the median error 0.22\%. All cases but one have a median error of at most 0.32\% and a mean accuracy of at least 99.59\%. The exception is NOR2 with inputs 11 (median 0.72\%, 95th percentile 4.12\%, mean accuracy 98.85\%). With both inputs high its VDD current is only the leakage through two series OFF PMOS, 1.3e$-$8 A, about 10 times below the typical case, so the same absolute model error is a larger percentage. In total leakage the input gate currents add to it and the same case has a median error of 0.22\%. The per case VDD only table is \gh{Gate_Validation/Results/gate_results_table_vdd.csv}.
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=0.45\linewidth]{gate_parity_total.png}\hfill
-\includegraphics[width=0.45\linewidth]{cla_parity.png}
-\caption{ML against SPICE leakage on log axes. Left: all 3,600 gate runs. Right: the 3 bit CLA, 25,600 runs.}\label{fig:parity}
+\includegraphics[width=0.32\linewidth]{gate_parity_total.png}\hfill
+\includegraphics[width=0.32\linewidth]{gate_parity_vdd.png}\hfill
+\includegraphics[width=0.30\linewidth]{cla_parity.png}
+\caption{ML against SPICE leakage on log axes. Left: all 3,600 gate runs, total leakage. Middle: the same runs, VDD only leakage. Right: the 3 bit CLA, 25,600 runs, total leakage. Plots: \ghdir{Gate_Validation/Plots} and \ghdir{Test_Circuit/Plots}.}\label{fig:parity}
 \end{figure}
 
 \section{Test circuit results}
 
-\textbf{The circuit.} The 3 bit CLA adds A[2:0] and B[2:0] with a carry in and gives S[2:0] and a carry out. It has 42 gates (12 AND2, 24 NAND2, 6 OR2) and 204 transistors. Each XOR is four NAND2 gates. Every carry is computed directly from the generate bits ($a\cdot b$), the propagate bits ($a\oplus b$) and the carry in, so no carry waits for the one before it.
+\textbf{The circuit.} The 3 bit CLA adds A[2:0] and B[2:0] with a carry in and gives S[2:0] and a carry out. It has 42 gates (12 AND2, 24 NAND2, 6 OR2) and 204 transistors. Each XOR is four NAND2 gates. Every carry is computed directly from the generate bits ($a\cdot b$), the propagate bits ($a\oplus b$) and the carry in, so no carry waits for the one before it. Gate list, logic evaluation and a check that it adds correctly for all 128 inputs: \gh{Test_Circuit/Scripts/circuit_common.py}.
 
 \textbf{How the CLA leakage is estimated.}
 \begin{enumerate}
 \item For one input vector (there are 128), find the 0 or 1 at the input of every gate by evaluating the logic gate by gate.
-\item For every gate, take its ML leakage from Section 5 for that gate type, that input pattern and the same corner.
+\item For every gate, take its ML leakage from the gate-level prediction for that gate type, that input pattern and the same corner.
 \item Add the 42 gate leakages. The sum is the ML estimate of the circuit leakage.
 \end{enumerate}
-The ML estimate needs no SPICE run of the circuit and no new model calls. Adding the gate numbers is correct because a gate's total leakage includes the current into its inputs at logic 1. In the circuit that current is supplied by the gate that drives the input, so each current is counted once. This assumes every gate input is exactly 0 or VDD and that gates do not load each other. The SPICE reference simulates the complete transistor netlist at the same 200 corners for all 128 input vectors (25,600 runs).
+The ML estimate needs no SPICE run of the circuit and no new model calls. Adding the gate numbers is correct because a gate's total leakage includes the current into its inputs at logic 1. In the circuit that current is supplied by the gate that drives the input, so each current is counted once. This assumes every gate input is exactly 0 or VDD and that gates do not load each other. The SPICE reference simulates the complete transistor netlist at the same 200 corners for all 128 input vectors (25,600 runs). Details: \gh{Test_Circuit/README.md}.
 
 \begin{table}[htbp]
-\centering\small
-\begin{tabular}{@{}lrrrrr@{}}
+\centering\footnotesize
+\begin{tabular}{@{}lrrrrrrr@{}}
 \toprule
-Total leakage & Runs & Bias \% & Median err \% & 95th pct err \% & Mean acc \%\\
+Total leakage & Runs & SPICE median (A) & ML median (A) & Bias \% & Median err \% & 95th pct err \% & Mean acc \%\\
 \midrule
-Gates (Part B) & 3,600 & $-$0.07 & 0.18 & 0.75 & 99.74\\
-3 bit CLA (Part C) & 25,600 & $-$0.23 & 0.25 & 0.79 & 99.68\\
+Gates & 3,600 & 1.552e$-$7 & 1.550e$-$7 & $-$0.07 & 0.18 & 0.75 & 99.74\\
+3 bit CLA & 25,600 & 7.564e$-$6 & 7.546e$-$6 & $-$0.23 & 0.25 & 0.79 & 99.68\\
 \bottomrule
 \end{tabular}
-\caption{Gates against the full circuit. The CLA median leakage is 7.56 \textmu A in SPICE and 7.55 \textmu A for ML.}\label{tab:cla}
+\caption{Gates against the full circuit, with the same metrics as the gate results table. Per-input-vector results: \gh{Test_Circuit/Results/cla_results_table.csv}.}\label{tab:cla}
 \end{table}
 
-The circuit is only slightly less accurate than the gates. The median error is between 0.19\% and 0.32\% for each of the 128 input vectors, so no pattern is a problem. The bias is larger ($-0.23\%$ against $-0.07\%$). We split the extra error into two parts of similar size.
+The circuit is only slightly less accurate than the gates, and its parity plot (Figure~\ref{fig:parity}, right) is as tight as the gate plot. The median error is between 0.19\% and 0.32\% for each of the 128 input vectors, so no pattern is a problem. The bias is larger ($-0.23\%$ against $-0.07\%$). We split the extra error into two parts of similar size.
 \begin{itemize}
 \item \textbf{Loading and ideal rails.} Adding the gates' \emph{SPICE} leakages and comparing with the full circuit SPICE gives a median error of 0.12\% and a bias of $-0.11\%$. Inside the circuit a gate input is the output of another gate, a few microvolts to millivolts away from the rail, and not an ideal source.
 \item \textbf{ML error of the gates.} Adding the gates' ML leakages and comparing with the gates' own SPICE leakages gives a median error of 0.14\% and a bias of $-0.10\%$.
 \end{itemize}
 Both parts slightly underestimate, so they add up to the circuit result of 0.25\% and $-0.23\%$ instead of cancelling.
 
-\section{Error analysis}
+\section{Error analysis}\label{sec:errors}
 
-\begin{table}[htbp]
+\begin{table}[H]
 \centering\small
 \begin{tabularx}{\linewidth}{@{}lXX@{}}
 \toprule
 Where & What we see & Why\\
 \midrule
-NMOS OFF, $I_d$ and $I_s$ & Median 0.24\% but mean error 3.57\%. The 5 worst rows of 2,000 give 76\% of the $I_d$ mean and 92\% of the $I_s$ mean. Without them the means are 0.9\% and 0.8\%. & $I_d$ and $I_s$ are the difference of the channel current and the gate and junction leakage. When these nearly cancel (about 1.2\% of the values) the current is tiny, so a small absolute error becomes a huge percentage. We therefore judge the models by the median and the 95th percentile.\\
-Hot gates & Median gate error is 0.26\% above 100 \textdegree C against 0.16 to 0.17\% below 50 \textdegree C. The 95th percentile is 1.35\% against 0.66\% and the worst run is 3.2\%. & OFF leakage is largest and changes fastest when hot. We did not isolate the exact cause.\\
+NMOS OFF, $I_d$ and $I_s$ & Median 0.24\% but mean error 3.57\%. The 5 worst rows of 2,000 give 76\% of the $I_d$ mean and 92\% of the $I_s$ mean. Without them the means are 0.9\% and 0.8\%. & $I_d$ and $I_s$ are the difference of the channel current and the gate and junction leakage. When these nearly cancel (about 1.2\% of the values) the current is tiny, so a small absolute error becomes a huge percentage. We therefore judge the models by the median and the 95th percentile. Full analysis: \gh{Report/error_analysis_NMOS_OFF.md}.\\
+Hot corners & Median gate error 0.24\% in the hottest quarter of the corners (77 to 125 \textdegree C) against 0.16 to 0.18\% in the other three. The 95th percentile is 1.15\% against 0.60 to 0.68\%. & The OFF models are less accurate there: on the test set the NMOS OFF $I_s$ error is 0.52\% above 84 \textdegree C against 0.28 to 0.30\% below. When hot, the channel current is about 3 times larger while the gate current does not change, so the channel current, the part the OFF models predict least well, carries more of the leakage. These corners are also at the edge of the training range.\\
 NOR2 & Highest gate errors (see Table~\ref{tab:gates}). With inputs 11 only two series OFF PMOS leak from VDD. On the VDD only definition the leakage is 1.3e$-$8 A, about 10 times below the typical case, and the median error is 0.72\%. & A small leakage makes the same absolute error a larger percentage.\\
-Circuit bias & $-0.23\%$ & See Section 6. About half comes from ideal rail inputs and no loading and half from the gate models.\\
+Circuit bias & $-0.23\%$ & About half comes from ideal rail inputs and no loading (summing the gates' SPICE leakages already gives a bias of $-0.11\%$) and half from the gate models ($-0.10\%$).\\
 \bottomrule
 \end{tabularx}
 \caption{Where the largest errors occur and why.}
 \end{table}
 
-\textbf{What fixed the gate error.} Table~\ref{tab:steps} shows the steps in order.
+\textbf{Error against the corner conditions.} Table~\ref{tab:corners} splits the 200 corners into quarters by temperature, VDD and the NMOS and PMOS vth0. Temperature has the largest effect: the hottest quarter has the highest median and almost twice the 95th percentile of the others. vth0 and VDD change the median by at most 0.06 points. Low vth0, which like high temperature means more leakage, is slightly worse (0.21\% against 0.15 to 0.20\% for both NMOS and PMOS), and low VDD raises the 95th percentile to 1.00\%. For VDD and the NMOS vth0 both ends of the range are a little worse than the middle, as expected for a model near the edge of its training data. The transistor test set shows the same pattern: for both OFF models the hottest quarter is the worst for all four currents, while the vth0 quarters differ by at most 0.07 points. Files: \gh{Gate_Validation/Results/gate_error_by_corner.csv} and \gh{ML_Models/Results/test_error_by_condition.csv}.
 
-\begin{table}[htbp]
+\begin{table}[H]
+\centering\small
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Median / 95th pct err \% & Lowest quarter & 2nd quarter & 3rd quarter & Highest quarter\\
+\midrule
+Temperature ($-$40 to 125 \textdegree C) & 0.18 / 0.68 & 0.16 / 0.64 & 0.17 / 0.60 & \best{0.24 / 1.15}\\
+VDD (0.81 to 0.99 V) & 0.19 / 1.00 & 0.17 / 0.68 & 0.17 / 0.65 & 0.20 / 0.72\\
+NMOS vth0 (0.308 to 0.376 V) & 0.21 / 0.83 & 0.15 / 0.56 & 0.19 / 0.68 & 0.20 / 0.88\\
+PMOS $|$vth0$|$ (0.208 to 0.254 V) & 0.21 / 0.92 & 0.16 / 0.71 & 0.17 / 0.63 & 0.19 / 0.71\\
+\bottomrule
+\end{tabular}
+\caption{Gate error (total leakage, all 18 cases) by quarter of the 200 corners: 50 corners and 900 runs per cell. The temperature quarters split at about $-$5, 32 and 77 \textdegree C.}\label{tab:corners}
+\end{table}
+
+\textbf{What fixed the gate error.} Table~\ref{tab:steps} shows the steps in order (details in \gh{Gate_Validation/README.md}).
+
+\begin{table}[H]
 \centering\small
 \begin{tabular}{@{}lrrr@{}}
 \toprule
 Total leakage, gate level & Median err \% & 95th pct err \% & Mean acc \%\\
 \midrule
 Plain sum of the model currents, first version & 4.22 & 13.87 & 94.59\\
-Kirchhoff step for ON channels, models with extra ON rows & 0.34 & 1.64 & 99.47\\
+Kirchhoff step for ON channels (models without extra rows) & 1.42 & 7.29 & 97.71\\
+Extra ON rows added & 0.34 & 1.64 & 99.47\\
 Final: extra OFF rows added too & \best{0.18} & \best{0.75} & \best{99.74}\\
 \midrule
 Plain sum with the final models, for comparison & 6.35 & 36.27 & 89.44\\
 \bottomrule
 \end{tabular}
-\caption{Gate error after each change. The first two rows are the results saved in the project history when those changes were made. The last row is the final models without the Kirchhoff step. It is high because the ON channel current is not trained at tiny $V_{ds}$.}\label{tab:steps}
+\caption{Gate error after each change. The first three rows are the results saved in the project history when those changes were made. The last row is the final models without the Kirchhoff step. It is high because the ON channel current is not trained at tiny $V_{ds}$.}\label{tab:steps}
 \end{table}
 
 \section{Limitations and improvements}
@@ -316,7 +494,51 @@ Plain sum with the final models, for comparison & 6.35 & 36.27 & 89.44\\
 \item \textbf{Extra rows are a design choice.} They help gates a lot, but the region was chosen after seeing gate results and it is not the assignment distribution. A cleaner way is to choose the region from the gate topology before looking at any result.
 \item \textbf{Node voltages come from SPICE.} The assignment asks for this, so errors in predicting node voltages are not tested. \textit{Next:} solve the node voltages with the models.
 \item \textbf{Circuit assumptions.} Ideal rail inputs and no loading explain about half of the circuit bias. \textit{Next:} feed the real input voltages into the gate models.
-\item \textbf{Range.} All tests stay inside the trained range (minus 40 to 125 \textdegree C, 0.81 to 0.99 V, W of 45 to 360 nm). An earlier test with hot rows left out of training gave much larger OFF errors, so the models should not be used outside this range.
+\item \textbf{Range.} All tests stay inside the trained range (minus 40 to 125 \textdegree C, 0.81 to 0.99 V, W of 45 to 360 nm). An earlier test with hot rows left out of training gave much larger OFF errors (structured splits in \gh{Report/error_analysis_NMOS_OFF.md}), so the models should not be used outside this range.
 \end{itemize}
+
+
+\section{Team contributions}
+
+\begin{table}[H]
+\centering\small
+\begin{tabularx}{\linewidth}{@{}l>{\raggedright\arraybackslash}Xl@{}}
+\toprule
+Part & Team members & Deliverables\\
+\midrule
+Datasets & Sale Sangameshwar, Gunda Yaswanth Vardhan & 1 and 3, transistor netlists\\
+Transistor models & Regella KRS Kowshik Reddy, Rithik Reddy Palla & 4 and 5\\
+Gate level estimation & Gunda Yaswanth Vardhan & 6 and 7, gate netlists\\
+Final circuit estimation & Sale Sangameshwar & 8, CLA netlist\\
+Report & Regella KRS Kowshik Reddy, Rithik Reddy Palla, Gunda Yaswanth Vardhan, Sale Sangameshwar & 10\\
+\bottomrule
+\end{tabularx}
+\caption{Contribution of each team member.}
+\end{table}
+
+
+\section{Code and data availability}
+
+Everything in this report, including the datasets, scripts, notebooks, saved models, result tables and plots, is in the project
+repository: \href{\ghurl}{\nolinkurl{https://github.com/yaswanth257/DVD-Project}}. Each folder has a README that explains its
+part in more detail than this report, and every script runs from the repository root with the fixed seed 12175305.
+
+\begin{table}[H]
+\centering\small
+\begin{tabularx}{\linewidth}{@{}l>{\raggedright\arraybackslash}X@{}}
+\toprule
+Part & Where to find the full details\\
+\midrule
+Overview, deliverables and how to rerun everything & \gh{README.md}\\
+Data generation and data check (deliverables 1 to 3) & \gh{Data_Generation/README.md}, \ghdir{Data_Generation/Datasets}, \ghdir{Data_Generation/Netlists}, \ghdir{Data_Generation/Data_Check}\\
+Transistor models (deliverables 4 and 5) & \gh{ML_Models/README.md}, \ghdir{ML_Models/Notebooks}, \gh{ML_Models/Results/model_evaluation.ipynb}, \ghdir{ML_Models/Saved_Models}\\
+NMOS OFF error analysis and the Huber loss study & \gh{Report/error_analysis_NMOS_OFF.md}\\
+Gate validation (deliverables 6 and 7) & \gh{Gate_Validation/README.md}, \ghdir{Gate_Validation/Results}, \ghdir{Gate_Validation/Plots}\\
+Test circuit, 3 bit CLA (deliverable 8) & \gh{Test_Circuit/README.md}, \ghdir{Test_Circuit/Results}, \ghdir{Test_Circuit/Plots}\\
+This report (deliverable 10) & \gh{Report/report.tex}\\
+\bottomrule
+\end{tabularx}
+\caption{Where each part of the project is documented in the repository.}
+\end{table}
 
 \end{document}

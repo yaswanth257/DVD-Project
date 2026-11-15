@@ -188,6 +188,7 @@ ML_Models/
   Saved_Models/                     NMOS_ON.pt, NMOS_OFF.pt, PMOS_ON.pt, PMOS_OFF.pt — the final models
   Scripts/leakage_model.py          loader (predict, predict_signed) + feature code shared by the notebooks and Part B
   Scripts/check_sign_rule.py        checks the current-sign rule -> Results/sign_rule_check.csv
+  Scripts/error_by_condition.py     test-set error against temperature, |vth0| and VDD -> Results/test_error_by_condition.csv
   Scripts/offstudy.py, run_offstudy.py, export_huber_models.py   follow-up study and the first Huber models
   Scripts/train_on_models_gate_region.py   training / installing the final models (ON and OFF, with gate-region rows)
   Results/gate_region/              training runs of the final models
@@ -214,6 +215,7 @@ From the repository root, in this order (details in the two sub-READMEs):
    gate-region rows; `export_huber_models.py` and `--stage 13` produce the Huber models of the follow-up study)
 7. `ML_Models/Results/model_evaluation.ipynb` — comparison table, test-set results and parity plots
 8. `python3 ML_Models/Scripts/check_sign_rule.py` — checks the current-sign rule used by `predict_signed`
+9. `python3 ML_Models/Scripts/error_by_condition.py` — test-set error against temperature, |vth0| and VDD (report error analysis)
 
 Install the Python packages with `pip install -r requirements.txt` (CPU-only PyTorch: see the comments in that file) and
 make sure `ngspice` is on the path.
